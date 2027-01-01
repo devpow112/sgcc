@@ -5,6 +5,7 @@ import errno
 import os
 import shutil
 import struct
+import sys
 
 CHECKSUM_HEADER_OFFSET = 0x18E
 
@@ -18,29 +19,46 @@ def main():
     type = str,
     help = 'Relative path to the Sega Genesis ROM file.'
   )
-  parser.add_argument(
+  mode_group = parser.add_mutually_exclusive_group()
+  mode_group.add_argument(
     '-i',
     '--in-place',
     action="store_true",
     help="Make header change in-place, otherwise make another file"
   )
+  mode_group.add_argument(
+    '-o',
+    '--overwrite',
+    action="store_true",
+    help="Overwrite the output file if it already exists"
+  )
   parser.add_argument(
     '-s',
     '--suffix',
     type = str,
-    default = 'cc',
     help="Custom suffix to use when not doing in-place fixing"
   )
   args = parser.parse_args()
+
+  # -s can't share the -i/-o group since it's valid with -o
+  if args.in_place and args.suffix is not None:
+    parser.error('argument -s/--suffix: not allowed with argument -i/--in-place')
+
   source_path = os.path.abspath(args.path[0])
   if not os.path.isfile(source_path):
     print('ERROR: Input file is not valid or does not exist.')
     return errno.EINVAL
+
+  file_size = os.path.getsize(source_path)
+
+  if file_size < CHECKSUM_HEADER_OFFSET + 2 or file_size % 2 != 0:
+    print('ERROR: File size is not valid for a Genesis or Mega Drive ROM file.')
+    return errno.EINVAL
+
   if not args.in_place:
     source_path_parts = os.path.splitext(source_path)
-    new_path = source_path_parts[0] + '_' + args.suffix
+    new_path = source_path_parts[0] + '_' + (args.suffix if args.suffix is not None else 'cc')
     destination_path = new_path + source_path_parts[1]
-    shutil.copyfile(source_path, destination_path)
   else:
     destination_path = source_path
   print('Reading ROM header checksum ...')
@@ -58,6 +76,14 @@ def main():
       print('Checksums match!')
       return 0
     print('WARNING: Checksums do not match!')
+
+  if not args.in_place:
+    if not args.overwrite and os.path.exists(destination_path):
+      print('ERROR: Output file already exists, use --overwrite to replace it.')
+      return errno.EEXIST
+
+    shutil.copyfile(source_path, destination_path)
+
   with open(destination_path, 'r+b') as destination_file:
     print('Writing ROM header checksum ...')
     write_checksum(destination_file, computed_checksum)
@@ -87,12 +113,12 @@ def read_checksum(open_file):
 
 def verify_console_name(open_file):
   memorybuffer = open_file.read()
-  console_name = memorybuffer[0x100:0x110].decode('utf-8')
-  if console_name.strip() == "SEGA MEGA DRIVE":
+  console_name = memorybuffer[0x100:0x110]
+  if console_name.strip() == b'SEGA MEGA DRIVE':
     return True
-  if console_name.strip() == "SEGA GENESIS":
+  if console_name.strip() == b'SEGA GENESIS':
     return True
-  if console_name.strip() == "SEGA SSF":
+  if console_name.strip() == b'SEGA SSF':
     return True
   return False
 
@@ -112,4 +138,5 @@ def write_checksum(open_file, checksum):
   open_file.seek(CHECKSUM_HEADER_OFFSET)
   open_file.write(struct.pack('>H', checksum))
 
-exit(main())
+if __name__ == '__main__':
+  sys.exit(main())

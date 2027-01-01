@@ -40,7 +40,56 @@ class TestSGCC(unittest.TestCase):
     result = self.run_cli('-s', 'backup')
     self.assertEqual(result.returncode, 0, result.stderr)
     self.assertNotIn('Writing', result.stdout)
-    self.assertEqual(self.path.with_name('sample_backup.bin').read_bytes(), self.path.read_bytes())
+    self.assertFalse(self.path.with_name('sample_backup.bin').exists())
+
+  def test_invalid_console_name(self):
+    header = bytearray(0x200)
+    header[0x100:0x110] = b'\xff' * 0x10
+    self.path.write_bytes(header)
+
+    result = self.run_cli()
+    self.assertNotEqual(result.returncode, 0)
+    self.assertIn('not a valid Genesis', result.stdout)
+    self.assertNotIn('Traceback', result.stderr)
+    self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+  def test_invalid_size(self):
+    header = bytearray(0x200)
+    header[0x100:0x110] = b'SEGA GENESIS    '
+
+    for content in (header[:0x18e], header + b'\x01'):
+      self.path.write_bytes(content)
+      result = self.run_cli()
+      self.assertNotEqual(result.returncode, 0)
+      self.assertIn('File size is not valid', result.stdout)
+      self.assertNotIn('Traceback', result.stderr)
+      self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+  def test_existing_output(self):
+    header = bytearray(0x200)
+    header[0x100:0x110] = b'SEGA GENESIS    '
+    self.path.write_bytes(header + b'\x12\x34')
+    existing = self.path.with_name('sample_cc.bin')
+    existing.write_bytes(b'existing')
+
+    result = self.run_cli()
+    self.assertNotEqual(result.returncode, 0)
+    self.assertIn('already exists', result.stdout)
+    self.assertEqual(existing.read_bytes(), b'existing')
+
+    result = self.run_cli('--overwrite')
+    self.assertEqual(result.returncode, 0, result.stderr)
+    self.assertEqual(existing.read_bytes()[0x18e:0x190], b'\x12\x34')
+
+  def test_in_place_with_overwrite(self):
+    result = self.run_cli('--in-place', '--overwrite')
+    self.assertEqual(result.returncode, 2)
+    self.assertIn('not allowed with argument', result.stderr)
+
+  def test_in_place_with_suffix(self):
+    result = self.run_cli('--in-place', '-s', 'backup')
+    self.assertEqual(result.returncode, 2)
+    self.assertIn('not allowed with argument', result.stderr)
 
   def test_missing_input(self):
     result = self.run_cli()
