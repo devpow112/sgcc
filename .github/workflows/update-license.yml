@@ -25,32 +25,36 @@ jobs:
         shell: bash
         id: info
         run: |
-          OLD_YEAR=$(grep -oEi "$REGEX" LICENSE | grep -oEi '[0-9]{4}')
+          OLD_YEAR=$(grep -oEi "$REGEX" LICENSE | grep -oEi '[0-9]{4}' || true)
+          if [[ ! $OLD_YEAR =~ ^[0-9]{4}$ ]]; then
+            echo "Unexpected LICENSE year: $OLD_YEAR" >&2
+            exit 1
+          fi
           NEW_YEAR=$(date +%Y)
           UPDATE_TITLE="Bump LICENSE year from $OLD_YEAR to $NEW_YEAR"
           UPDATE_BODY="$UPDATE_TITLE."
-          echo "license-year=$NEW_YEAR" >> $GITHUB_OUTPUT
-          echo "update-title=$UPDATE_TITLE" >> $GITHUB_OUTPUT
-          echo "update-body=$UPDATE_BODY" >> $GITHUB_OUTPUT
+          echo "license-year=$NEW_YEAR" >> "$GITHUB_OUTPUT"
+          echo "update-title=$UPDATE_TITLE" >> "$GITHUB_OUTPUT"
+          echo "update-body=$UPDATE_BODY" >> "$GITHUB_OUTPUT"
       - name: Update LICENSE
-        run: |
-          sed -i -E "s/$REGEX/\1${{steps.info.outputs.license-year}}\2/" LICENSE
+        run: sed -i -E "s/$REGEX/\1$LICENSE_YEAR\2/" LICENSE
+        env:
+          LICENSE_YEAR: ${{steps.info.outputs.license-year}}
       - name: Generate app token
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{secrets.GH_APP_CLIENT_ID}}
           private-key: ${{secrets.GH_APP_PRIVATE_KEY}}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Generate user info
         id: user-info
         run: |
           USER_NAME="$GH_APP_SLUG[bot]"
           USER_ID=$(gh api "/users/$USER_NAME" --jq .id)
           USER_EMAIL="$USER_ID+$USER_NAME@users.noreply.github.com"
-          echo "id=$USER_ID" >> $GITHUB_OUTPUT
-          echo "name=$USER_NAME" >> $GITHUB_OUTPUT
-          echo "email=$USER_ID+$USER_NAME@users.noreply.github.com" >> $GITHUB_OUTPUT
-          echo "commit-author=$USER_NAME <$USER_EMAIL>" >> $GITHUB_OUTPUT
+          echo "commit-author=$USER_NAME <$USER_EMAIL>" >> "$GITHUB_OUTPUT"
         env:
           GH_APP_SLUG: ${{steps.app-token.outputs.app-slug}}
           GH_TOKEN: ${{steps.app-token.outputs.token}}
