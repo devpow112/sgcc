@@ -1,5 +1,7 @@
 # SGCC (Sega Genesis Checksum Corrector)
 
+[![License][License Badge]](LICENSE)
+
 A [Sega Genesis] ROM checksum corrector.
 
 ## Prerequisites
@@ -42,5 +44,6 @@ python -m unittest discover -s test -v
 ```
 
 <!-- links -->
+[License Badge]: https://img.shields.io/github/license/devpow112/sgcc?label=License
 [Sega Genesis]: https://en.wikipedia.org/wiki/Sega_Genesis
 [Python]: https://www.python.org/downloads/windows
