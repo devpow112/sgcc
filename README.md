@@ -29,6 +29,18 @@ optional arguments:
                         Custom suffix to use when not doing in-place fixing
 ```
 
+## Development
+
+Development can be done on any machine that can run **Python**.
+
+### Testing
+
+Execute tests via `python`.
+
+```console
+python -m unittest discover -s test -v
+```
+
 <!-- links -->
 [Sega Genesis]: https://en.wikipedia.org/wiki/Sega_Genesis
 [Python]: https://www.python.org/downloads/windows

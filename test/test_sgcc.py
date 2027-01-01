@@ -13,7 +13,7 @@ class TestSGCC(unittest.TestCase):
 
   def run_cli(self, *options):
     return subprocess.run(
-      [sys.executable, str(Path(__file__).with_name('sgcc.py')), *options, str(self.path)],
+      [sys.executable, str(Path(__file__).parent.parent / 'sgcc.py'), *options, str(self.path)],
       capture_output=True, text=True
     )
 
