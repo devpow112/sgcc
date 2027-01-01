@@ -6,6 +6,8 @@ updates:
       interval: daily
       time: '04:00'
       timezone: America/Toronto
+    cooldown:
+      default-days: 7
     rebase-strategy: auto
     labels:
       - auto
