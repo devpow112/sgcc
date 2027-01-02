@@ -1,4 +1,4 @@
 default: true
-MD013:
+line-length:
   code_blocks: false
-MD053: false
+link-image-reference-definitions: false
